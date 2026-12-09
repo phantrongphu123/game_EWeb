@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#FFF9F1">
+    <title>Chill English Dance</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: Alexandria, "Segoe UI", system-ui, sans-serif;
+            --navy: #071A3D;
+            --navy-deep: #10264F;
+            --orange: #F87508;
+            --orange-light: #FFA323;
+            --gold: #FFB900;
+            --cream: #FFF9F1;
+            --cream-soft: #FFF1E2;
+            --blue-soft: #EEF3FF;
+            --muted: #59677E;
+            --line: rgba(7, 26, 61, 0.14);
+        }
+        * { box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+        body {
+            color: var(--navy);
+            background: var(--cream);
+        }
+        #scene {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+            background: var(--cream) url("./background.svg") center / cover no-repeat;
+        }
+        #mascot-shadow {
+            position: absolute;
+            top: 63%;
+            left: 50%;
+            width: 126px;
+            height: 20px;
+            transform: translateX(-50%);
+            border-radius: 50%;
+            background: rgba(7, 26, 61, 0.23);
+            filter: blur(8px);
+            will-change: transform, opacity;
+        }
+        #mascot-stage {
+            position: absolute;
+            top: 46%;
+            left: 50%;
+            width: clamp(230px, 29vw, 370px);
+            aspect-ratio: 1;
+            transform: translate3d(-50%, -50%, 0);
+            filter: drop-shadow(0 12px 14px rgba(7, 26, 61, 0.16));
+            will-change: transform, filter;
+        }
+        #mascot-sprite { display: block; width: 100%; height: 100%; object-fit: contain; }
+        #mascot-stage[data-state="dance"] { filter: drop-shadow(0 10px 18px rgba(248, 117, 8, 0.24)); }
+        #mascot-stage[data-state="miss"] { filter: drop-shadow(0 8px 14px rgba(180, 35, 24, 0.16)); }
+        #ui { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+        .topbar {
+            position: absolute;
+            top: max(16px, env(safe-area-inset-top));
+            left: 50%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: min(940px, calc(100vw - 32px));
+            transform: translateX(-50%);
+        }
+        .stat, .bpm-badge, .loading {
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 8px 24px rgba(7, 26, 61, 0.08);
+        }
+        .stat {
+            min-width: 120px;
+            padding: 10px 15px;
+            border-radius: 14px;
+        }
+        .stat span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+        }
+        .stat strong { display: block; margin-top: 3px; font-size: 22px; line-height: 1.1; color: var(--navy); }
+        #score { color: var(--orange); }
+        #combo { color: var(--navy-deep); }
+        #best { color: #B97700; }
+        .bpm-badge {
+            margin-left: auto;
+            padding: 10px 15px;
+            border-radius: 999px;
+            border-color: transparent;
+            background: var(--navy-deep);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+        }
+        .bpm-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            margin-right: 7px;
+            border-radius: 50%;
+            background: var(--gold);
+            box-shadow: 0 0 0 3px rgba(255, 185, 0, 0.2);
+            vertical-align: 1px;
+        }
+        .loading {
+            position: absolute;
+            top: 76px;
+            left: 50%;
+            max-width: calc(100vw - 32px);
+            padding: 8px 13px;
+            transform: translateX(-50%);
+            border-radius: 999px;
+            color: var(--navy);
+            font-size: 12px;
+            text-align: center;
+            transition: opacity 0.35s ease;
+        }
+        .loading.ready { opacity: 0; }
+        .hint {
+            position: absolute;
+            top: 78px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: max-content;
+            max-width: calc(100vw - 32px);
+            padding: 8px 14px;
+            border: 1px solid rgba(7, 26, 61, 0.08);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.86);
+            color: var(--navy-deep);
+            font-size: 12px;
+            letter-spacing: 0.03em;
+            text-align: center;
+        }
+        #game-panel {
+            position: absolute;
+            bottom: max(18px, env(safe-area-inset-bottom));
+            left: 50%;
+            width: min(660px, calc(100vw - 28px));
+            padding: 15px;
+            transform: translateX(-50%);
+            border: 1px solid rgba(7, 26, 61, 0.1);
+            border-radius: 22px;
+            background: rgba(255, 255, 255, 0.97);
+            box-shadow: 0 18px 48px rgba(7, 26, 61, 0.16), 0 2px 8px rgba(7, 26, 61, 0.06);
+            pointer-events: auto;
+        }
+        .word-card {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 4px 14px;
+            padding: 0 4px 13px;
+        }
+        .eyebrow {
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.16em;
+        }
+        #target-word {
+            grid-column: 1;
+            color: var(--navy);
+            font-family: "Cal Sans", Alexandria, "Segoe UI", sans-serif;
+            font-size: clamp(24px, 5vw, 33px);
+            font-weight: 900;
+            letter-spacing: 0.2em;
+            line-height: 1.2;
+        }
+        #word-input {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+            width: 178px;
+            padding: 11px 12px;
+            min-height: 48px;
+            border: 1px solid rgba(7, 26, 61, 0.2);
+            border-radius: 12px;
+            outline: 0;
+            background: var(--blue-soft);
+            color: var(--navy);
+            font-family: inherit;
+            font-size: 17px;
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: 0.15em;
+            text-align: center;
+            text-transform: uppercase;
+            transition: border-color 0.2s, box-shadow 0.2s, color 0.2s;
+        }
+        #word-input::placeholder { color: #738096; font-size: 12px; letter-spacing: 0.02em; }
+        #word-input:focus-visible { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(248, 117, 8, 0.16); }
+        #word-input.complete { border-color: var(--gold); background: #FFF8E3; }
+        .lane-heading {
+            display: flex;
+            justify-content: space-between;
+            margin: 0 2px 7px;
+            color: var(--navy-deep);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.11em;
+        }
+        .lane {
+            position: relative;
+            height: 18px;
+            overflow: visible;
+            border: 1px solid rgba(7, 26, 61, 0.22);
+            border-radius: 999px;
+            background: var(--navy-deep);
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+        }
+        .zone {
+            position: absolute;
+            top: 2px;
+            height: 12px;
+            border-radius: 999px;
+        }
+        #good-zone {
+            left: 58%;
+            width: 28%;
+            background: rgba(255, 185, 0, 0.68);
+        }
+        #perfect-zone {
+            left: 65.5%;
+            width: 13%;
+            background: linear-gradient(90deg, var(--orange), var(--gold));
+            box-shadow: 0 0 12px rgba(255, 163, 35, 0.48);
+        }
+        #marker {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 15px;
+            height: 15px;
+            transform: translate3d(var(--marker-x, 0px), -50%, 0) translateX(-50%);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            background: var(--orange);
+            box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.34), 0 2px 8px rgba(7, 26, 61, 0.32);
+            will-change: transform;
+        }
+        .panel-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        #feedback {
+            min-height: 21px;
+            color: var(--navy);
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            opacity: 0;
+            transform: translateY(3px);
+            transition: opacity 0.16s, transform 0.16s;
+        }
+        #feedback.show { opacity: 1; transform: translateY(0); }
+        #feedback.perfect { color: var(--orange); }
+        #feedback.good { color: #19704E; }
+        #feedback.miss { color: #B42318; }
+        #hit-button {
+            min-width: 154px;
+            min-height: 48px;
+            padding: 12px 18px;
+            border: 0;
+            border-radius: 13px;
+            background: var(--orange);
+            box-shadow: 0 6px 16px rgba(248, 117, 8, 0.24);
+            color: white;
+            cursor: pointer;
+            font: inherit;
+            font-size: 14px;
+            font-weight: 900;
+            letter-spacing: 0.09em;
+            transition: transform 0.12s, filter 0.12s;
+        }
+        #hit-button:hover { filter: brightness(1.06); }
+        #hit-button:active { transform: scale(0.96); }
+        #hit-button:focus-visible { outline: 3px solid rgba(248, 117, 8, 0.34); outline-offset: 3px; }
+        #word-input, #hit-button { touch-action: manipulation; }
+        .tiny-help { color: var(--muted); font-size: 12px; text-align: right; }
+        @media (max-width: 560px) {
+            .topbar { gap: 6px; width: calc(100vw - 20px); }
+            .stat { min-width: 0; flex: 1; padding: 9px 10px; }
+            .stat span { font-size: 11px; }
+            .stat strong { font-size: 18px; }
+            .bpm-badge { padding: 9px 10px; font-size: 11px; }
+            .hint { top: 75px; width: calc(100vw - 24px); font-size: 11px; }
+            .loading { top: 102px; }
+            #mascot-stage { top: 42%; width: min(270px, 72vw); }
+            #mascot-shadow { top: 61%; width: 100px; height: 16px; }
+            #game-panel { bottom: max(10px, env(safe-area-inset-bottom)); padding: 12px; border-radius: 18px; }
+            .word-card {
+                grid-template-columns: minmax(0, 1fr) minmax(100px, 38%);
+                gap: 4px 8px;
+            }
+            #target-word { font-size: clamp(20px, 5.5vw, 26px); letter-spacing: 0.12em; }
+            #word-input { width: 100%; min-width: 0; padding: 10px 6px; font-size: 16px; }
+            .panel-footer { align-items: flex-start; }
+            #hit-button { min-width: 132px; padding: 10px; }
+            .tiny-help { display: none; }
+        }
+        @media (max-height: 680px) {
+            #mascot-stage { top: 40%; width: min(270px, 27vw); }
+            #game-panel { padding-top: 12px; padding-bottom: 12px; }
+            .word-card { padding-bottom: 8px; }
+            .panel-footer { margin-top: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="scene" aria-hidden="true">
+        <div id="mascot-shadow"></div>
+        <div id="mascot-stage" data-state="idle">
+            <img id="mascot-sprite" src="./generated_mascot_assets/mascot_greeting.webp" alt="">
+        </div>
+    </div>
+    <div id="ui">
+        <header class="topbar">
+            <div class="stat"><span>ĐIỂM</span><strong id="score">0</strong></div>
+            <div class="stat"><span>COMBO</span><strong id="combo">0</strong></div>
+            <div class="stat"><span>KỶ LỤC</span><strong id="best">0</strong></div>
+            <div class="bpm-badge"><i class="bpm-dot"></i><span id="bpm-label">120 BPM</span></div>
+        </header>
+        <div id="loading" class="loading">ĐANG TẢI MASCOT · 0%</div>
+        <div class="hint">Gõ đúng từ · đợi marker vào vùng sáng · nhấn <b>SPACE</b> hoặc nút HIT</div>
+        <main id="game-panel" aria-label="Khu vực chơi">
+            <div class="word-card">
+                <span class="eyebrow">TỪ TIẾNG ANH CẦN GÕ</span>
+                <strong id="target-word">READY</strong>
+                <input id="word-input" type="text" inputmode="text" maxlength="12" autocomplete="off"
+                    autocapitalize="characters" spellcheck="false" enterkeyhint="done"
+                    placeholder="GÕ TỪ Ở ĐÂY"
+                    aria-label="Nhập từ tiếng Anh">
+            </div>
+            <div class="lane-heading"><span>CANH NHỊP</span><span>GOOD <b>·</b> PERFECT</span></div>
+            <div class="lane" aria-label="Thanh canh nhịp">
+                <div id="good-zone" class="zone"></div>
+                <div id="perfect-zone" class="zone"></div>
+                <div id="marker"></div>
+            </div>
+            <div class="panel-footer">
+                <div>
+                    <div id="feedback" aria-live="polite"></div>
+                    <div class="tiny-help">SPACE / ENTER · Gõ sai sẽ reset từ và combo</div>
+                </div>
+                <button id="hit-button" type="button" aria-label="Canh nhịp, nhấn Space">HIT&nbsp; · &nbsp;SPACE</button>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const WORDS = [
+            'SMILE', 'DANCE', 'STAR', 'LIGHT', 'MUSIC', 'DREAM', 'PEACE',
+            'CLOUD', 'SUNNY', 'HAPPY', 'SWEET', 'MAGIC', 'BLOOM', 'OCEAN',
+            'DANCER', 'RHYTHM', 'GENTLE', 'SPARKLE', 'MELODY', 'JOURNEY'
+        ];
+        const BPM = 120;
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const BEATS_PER_TURN = 8;
+        const TURN_DURATION = BEATS_PER_TURN * 60 / BPM;
+        const PERFECT_RADIUS = 0.066;
+        const GOOD_RADIUS = 0.14;
+
+        const ui = {
+            score: document.querySelector('#score'),
+            combo: document.querySelector('#combo'),
+            best: document.querySelector('#best'),
+            bpm: document.querySelector('#bpm-label'),
+            loading: document.querySelector('#loading'),
+            target: document.querySelector('#target-word'),
+            input: document.querySelector('#word-input'),
+            marker: document.querySelector('#marker'),
+            feedback: document.querySelector('#feedback'),
+            hit: document.querySelector('#hit-button'),
+            mascot: document.querySelector('#mascot-sprite'),
+            mascotStage: document.querySelector('#mascot-stage'),
+            mascotShadow: document.querySelector('#mascot-shadow')
+        };
+        ui.bpm.textContent = `${BPM} BPM`;
+        const lane = ui.marker.parentElement;
+        let laneWidth = lane.clientWidth;
+        window.addEventListener('resize', () => {
+            laneWidth = lane.clientWidth;
+        });
+
+        const mascotAssets = {
+            idle: './generated_mascot_assets/mascot_greeting.webp',
+            dance: [
+                './generated_mascot_assets/mascot_wave.webp',
+                './generated_mascot_assets/mascot_cheer.webp',
+                './generated_mascot_assets/mascot_greeting.webp'
+            ],
+            miss: './generated_mascot_assets/mascot_greeting.webp'
+        };
+        const preloadedMascotFrames = new Map();
+        for (const src of new Set([mascotAssets.idle, mascotAssets.miss, ...mascotAssets.dance])) {
+            const image = new Image();
+            image.src = src;
+            preloadedMascotFrames.set(src, image);
+        }
+        ui.mascot.dataset.pose = mascotAssets.idle;
+        const mascotReady = () => {
+            if (ui.loading.dataset.ready) return;
+            ui.loading.dataset.ready = 'true';
+            ui.loading.textContent = 'MASCOT SẴN SÀNG';
+            ui.loading.classList.add('ready');
+            window.setTimeout(() => ui.loading.remove(), 900);
+        };
+        ui.mascot.addEventListener('load', mascotReady, { once: true });
+        ui.mascot.addEventListener('error', () => {
+            console.error('Không thể tải ảnh mascot:', ui.mascot.src);
+            ui.loading.textContent = 'KHÔNG TẢI ĐƯỢC ẢNH MASCOT';
+        }, { once: true });
+        if (ui.mascot.complete && ui.mascot.naturalWidth) mascotReady();
+
+        let score = 0;
+        let combo = 0;
+        const bestStorageKey = 'chillDanceBest';
+        let best = Number(localStorage.getItem(bestStorageKey) || localStorage.getItem('chillDance3DBest')) || 0;
+        let currentWord = '';
+        let typedIndex = 0;
+        let wordComplete = false;
+        let turnElapsed = 0;
+        let elapsed = 0;
+        let dancerState = 'idle';
+        let stateStartedAt = 0;
+        let stateUntil = 0;
+        let danceBlend = 0;
+        let missBlend = 0;
+        let feedbackUntil = 0;
+        let audioContext = null;
+
+        ui.best.textContent = String(best);
+
+        function playTone(type) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            if (!audioContext) audioContext = new AudioContext();
+            if (audioContext.state === 'suspended') audioContext.resume();
+
+            const notes = {
+                type: [520, 680],
+                perfect: [523, 659, 784, 1047],
+                good: [440, 587],
+                miss: [220, 150]
+            }[type];
+            if (!notes) return;
+
+            const now = audioContext.currentTime;
+            const oscillator = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            oscillator.type = type === 'perfect' ? 'triangle' : 'sine';
+            oscillator.connect(gain);
+            gain.connect(audioContext.destination);
+            notes.forEach((note, index) => {
+                oscillator.frequency.setValueAtTime(note, now + index * 0.085);
+            });
+            gain.gain.setValueAtTime(type === 'perfect' ? 0.13 : 0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + (type === 'perfect' ? 0.42 : 0.22));
+            oscillator.start(now);
+            oscillator.stop(now + (type === 'perfect' ? 0.43 : 0.23));
+        }
+
+        function updateScore() {
+            ui.score.textContent = String(score);
+            ui.combo.textContent = String(combo);
+            ui.best.textContent = String(best);
+        }
+
+        function setFeedback(text, type, duration = 1000) {
+            ui.feedback.textContent = text;
+            ui.feedback.className = `show ${type}`;
+            feedbackUntil = elapsed + duration / 1000;
+        }
+
+        function setDancerState(state, duration) {
+            dancerState = state;
+            stateStartedAt = elapsed;
+            stateUntil = elapsed + duration;
+        }
+
+        function updateWordDisplay() {
+            ui.input.value = ui.input.value.toUpperCase();
+            ui.input.classList.toggle('complete', wordComplete);
+            ui.input.setAttribute('aria-label', wordComplete
+                ? `${currentWord}, hoàn thành`
+                : `Nhập từ ${currentWord}`);
+        }
+
+        function nextTurn() {
+            let nextWord;
+            do {
+                nextWord = WORDS[Math.floor(Math.random() * WORDS.length)];
+            } while (nextWord === currentWord && WORDS.length > 1);
+            currentWord = nextWord;
+            typedIndex = 0;
+            wordComplete = false;
+            turnElapsed = 0;
+            ui.target.textContent = currentWord;
+            ui.input.value = '';
+            updateWordDisplay();
+        }
+
+        function miss(reason, advanceTurn) {
+            combo = 0;
+            updateScore();
+            setDancerState('miss', 0.65);
+            setFeedback(reason, 'miss');
+            playTone('miss');
+            if (advanceTurn) nextTurn();
+        }
+
+        function judgeHit() {
+            if (!wordComplete) {
+                miss('GÕ XONG TỪ TRƯỚC ĐÃ!', true);
+                return;
+            }
+
+            const progress = Math.min(turnElapsed / TURN_DURATION, 1);
+            const distance = Math.abs(progress - 0.72);
+            if (distance <= PERFECT_RADIUS) {
+                const bonus = 100 + combo * 20;
+                score += bonus;
+                combo += 1;
+                setFeedback(`PERFECT! +${bonus}`, 'perfect');
+                playTone('perfect');
+                setDancerState('dance', 1.45);
+            } else if (distance <= GOOD_RADIUS) {
+                const bonus = 50 + combo * 10;
+                score += bonus;
+                combo += 1;
+                setFeedback(`GOOD! +${bonus}`, 'good');
+                playTone('good');
+                setDancerState('dance', 1.1);
+            } else {
+                miss('HƠI SỚM HOẶC TRỄ MỘT NHỊP', false);
+                nextTurn();
+                return;
+            }
+
+            if (score > best) {
+                best = score;
+                localStorage.setItem(bestStorageKey, String(best));
+            }
+            updateScore();
+            nextTurn();
+        }
+
+        ui.input.addEventListener('input', () => {
+            if (wordComplete) return;
+            const entered = ui.input.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, currentWord.length);
+            let correctLength = 0;
+            while (correctLength < entered.length && entered[correctLength] === currentWord[correctLength]) {
+                correctLength += 1;
+            }
+
+            if (correctLength !== entered.length) {
+                ui.input.value = '';
+                typedIndex = 0;
+                updateWordDisplay();
+                miss('SAI CHỮ RỒI — THỬ LẠI TỪ ĐẦU', false);
+                return;
+            }
+
+            const advanced = correctLength > typedIndex;
+            typedIndex = correctLength;
+            ui.input.value = entered;
+            wordComplete = typedIndex === currentWord.length;
+            updateWordDisplay();
+            if (advanced) {
+                playTone('type');
+                setDancerState('dance', wordComplete ? 0.45 : 0.2);
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.repeat) return;
+            if (event.code === 'Space' || event.code === 'Enter') {
+                event.preventDefault();
+                judgeHit();
+            }
+        });
+        ui.hit.addEventListener('click', judgeHit);
+        nextTurn();
+
+        function updateMascotVisual(beat, jump, dancing, missing) {
+            const pose = dancing
+                ? mascotAssets.dance[prefersReducedMotion
+                    ? 1
+                    : Math.floor((elapsed - stateStartedAt) / (60 / BPM)) % mascotAssets.dance.length]
+                : missing ? mascotAssets.miss : mascotAssets.idle;
+            if (ui.mascot.dataset.pose !== pose) {
+                ui.mascot.src = preloadedMascotFrames.get(pose).src;
+                ui.mascot.dataset.pose = pose;
+            }
+
+            const state = dancing ? 'dance' : missing ? 'miss' : 'idle';
+            if (ui.mascotStage.dataset.state !== state) ui.mascotStage.dataset.state = state;
+            const lift = prefersReducedMotion ? 0 : 4 * jump + 16 * danceBlend * jump;
+            const sway = prefersReducedMotion ? 0
+                : missing ? Math.sin(elapsed * 24) * 4 : beat * danceBlend * 2.5;
+            const tilt = prefersReducedMotion ? 0
+                : missing ? Math.sin(elapsed * 24) * 2.5 : beat * danceBlend * 2.2;
+            const squash = prefersReducedMotion ? 1 : 1 - 0.055 * danceBlend * jump;
+            const stretch = prefersReducedMotion ? 1 : 1 + 0.065 * danceBlend * jump;
+            ui.mascotStage.style.transform =
+                `translate3d(-50%, -50%, 0) translate3d(${sway}px, ${-lift}px, 0) rotate(${tilt}deg) scale(${squash}, ${stretch})`;
+            ui.mascotShadow.style.transform = `translateX(-50%) scaleX(${1 - 0.24 * danceBlend * jump})`;
+            ui.mascotShadow.style.opacity = String(0.7 - 0.28 * danceBlend * jump);
+        }
+
+        let previousFrameAt = performance.now();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const delta = Math.min((now - previousFrameAt) / 1000, 0.05);
+            previousFrameAt = now;
+            elapsed += delta;
+            turnElapsed += delta;
+
+            const blend = 1 - Math.exp(-10 * delta);
+            const dancing = dancerState === 'dance' && elapsed < stateUntil ? 1 : 0;
+            const missing = dancerState === 'miss' && elapsed < stateUntil ? 1 : 0;
+            danceBlend += (dancing - danceBlend) * blend;
+            missBlend += (missing - missBlend) * blend;
+            if (!dancing && !missing) dancerState = 'idle';
+
+            const beat = Math.sin(elapsed * Math.PI * 2 * BPM / 60);
+            const jump = Math.max(0, beat);
+            updateMascotVisual(beat, jump, dancing, missing);
+
+            if (feedbackUntil && elapsed >= feedbackUntil) {
+                ui.feedback.classList.remove('show');
+                feedbackUntil = 0;
+            }
+
+            const progress = Math.min(turnElapsed / TURN_DURATION, 1);
+            ui.marker.style.setProperty('--marker-x', `${laneWidth * progress}px`);
+            if (turnElapsed >= TURN_DURATION) {
+                miss('HẾT NHỊP — THỬ LẠI NHA', true);
+            }
+        }
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
